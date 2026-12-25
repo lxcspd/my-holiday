@@ -22,9 +22,9 @@ def fetch_holidays(year):
         holidays, workdays = [], []
         for date_str, item in data.get("holiday", {}).items():
             d = datetime.date.fromisoformat(date_str)
-            if item.get("holiday"):          # 真正的放假日
+            if item.get("holiday"):
                 holidays.append((d, item.get("name", "假期")))
-            else:                            # 调休补班日
+            else:
                 workdays.append((d, f"{item.get('name', '')}调休补班"))
         return holidays, workdays
     except Exception as e:
@@ -45,7 +45,7 @@ def jieqi_date(year, month, base):
     y = year % 100
     return datetime.date(year, month, int(y * 0.2422 + base) - int((y - 1) / 4))
 
-# ============ 3. 农历传统节日（农历→公历实时换算） ============
+# ============ 3. 农历传统节日 ============
 LUNAR_FESTIVALS = [
     (12, 8, "腊八节"), (12, 23, "北方小年"), (12, 24, "南方小年"),
     (1, 1, "春节"), (1, 15, "元宵节"),
@@ -61,7 +61,6 @@ def lunar_festival_dates(year):
             result.append((solar, name))
         except Exception:
             pass
-    # 除夕 = 正月初一前一天
     try:
         cny = Converter.Lunar2Solar(Lunar(year, 1, 1, False)).to_date()
         result.append((cny - datetime.timedelta(days=1), "除夕"))
@@ -94,13 +93,14 @@ def fold(line):
 
 def vevent(date, summary, cat=""):
     d, dn = date.strftime("%Y%m%d"), (date + datetime.timedelta(days=1)).strftime("%Y%m%d")
+    safe_summary = summary.replace(';', '\\;').replace(',', '\\,')
     lines = [
         "BEGIN:VEVENT",
         f"UID:{d}-{abs(hash(summary)) % 100000}@my-holiday",
         f"DTSTAMP:{datetime.datetime.utcnow().strftime('%Y%m%dT%H%M%SZ')}",
         f"DTSTART;VALUE=DATE:{d}",
         f"DTEND;VALUE=DATE:{dn}",
-        f"SUMMARY:{summary.replace(';','\\;').replace(',','\\,')}",
+        f"SUMMARY:{safe_summary}",
         "TRANSP:TRANSPARENT",
     ]
     if cat:
@@ -112,19 +112,15 @@ def generate(years=None):
     years = years or [datetime.date.today().year, datetime.date.today().year + 1]
     events = []
     for y in years:
-        # ① 实时拉取法定节假日
         holidays, workdays = fetch_holidays(y)
         for d, name in holidays:
             events.append(vevent(d, f"{name}（休）", "法定假日"))
         for d, name in workdays:
             events.append(vevent(d, f"{name}（班）", "补班"))
-        # ② 节气
         for name, month, base in JIEQI:
             events.append(vevent(jieqi_date(y, month, base), name, "节气"))
-        # ③ 农历传统节日
         for d, name in lunar_festival_dates(y):
             events.append(vevent(d, name, "传统节日"))
-        # ④ 国际节日
         for m, dd, name in FIXED:
             events.append(vevent(datetime.date(y, m, dd), name, "国际节日"))
         events.append(vevent(nth_weekday(y, 5, 6, 2), "母亲节", "国际节日"))
