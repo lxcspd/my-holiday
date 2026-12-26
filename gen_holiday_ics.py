@@ -131,7 +131,7 @@ def generate(years=None):
         "BEGIN:VCALENDAR", "VERSION:2.0",
         "PRODID:-//My Holiday Calendar//CN//",
         "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
-        "X-WR-CALNAME:全节日日历",
+        "X-WR-CALNAME:小纯综合日历",
         "X-WR-TIMEZONE:Asia/Shanghai",
     ] + events + ["END:VCALENDAR"]) + "\r\n"
 
